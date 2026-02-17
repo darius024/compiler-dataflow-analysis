@@ -8,18 +8,18 @@ internally.
 
 ```
 ├── README.md
-├── docs/
-│   └── EXAMPLES.md                         # Worked walkthroughs of both analyses
-├── cargo-propagation/
-│   ├── src/
-│   │   └── CargoPropagation.kt             # Railway cargo problem
-│   └── test/
-│       └── CargoPropagationTest.kt         # 281-test suite
-└── reaching-definitions/
-    ├── src/
-    │   └── ReachingDefinitions.kt          # Classic reaching definitions
-    └── test/
-        └── ReachingDefinitionsTest.kt      # 274-test suite
+├── src/
+│   ├── cargo-propagation/
+│   │   ├── CargoPropagation.kt              # Railway cargo problem
+│   │   └── EXAMPLES.md                      # Worked walkthrough
+│   └── reaching-definitions/
+│       ├── ReachingDefinitions.kt           # Classic reaching definitions
+│       └── EXAMPLES.md                      # Worked walkthrough
+└── test/
+    ├── cargo-propagation/
+    │   └── CargoPropagationTest.kt          # 281-test suite
+    └── reaching-definitions/
+        └── ReachingDefinitionsTest.kt       # 274-test suite
 ```
 
 ## Background: What Is Dataflow Analysis?
@@ -99,7 +99,7 @@ reason, with all IDs remapped to dense contiguous ranges for direct indexing.
 
 ## Problem 1: Cargo Propagation
 
-**Module:** `cargo-propagation/`
+**Source:** [`src/cargo-propagation/`](src/cargo-propagation/) | **Tests:** [`test/cargo-propagation/`](test/cargo-propagation/)
 
 A railway network of stations connected by one-way tracks. Each station
 unloads one cargo type and loads another. Trains start at a designated station
@@ -119,7 +119,7 @@ Transfer: `depart(s) = (arrive(s) \ {unload(s)}) ∪ {load(s)}`
 
 ## Problem 2: Reaching Definitions
 
-**Module:** `reaching-definitions/`
+**Source:** [`src/reaching-definitions/`](src/reaching-definitions/) | **Tests:** [`test/reaching-definitions/`](test/reaching-definitions/)
 
 The textbook compiler dataflow analysis. Given a control flow graph where each
 basic block may define (assign to) variables, determine which definitions may
@@ -140,8 +140,8 @@ Unlike the cargo problem (scalar gen/kill), reaching definitions has
 set-valued gen and kill — a block can define multiple variables and kill many
 definitions at once.
 
-See [`docs/EXAMPLES.md`](docs/EXAMPLES.md) for worked walkthroughs of both
-analyses.
+Each module includes a worked walkthrough in its
+[`EXAMPLES.md`](src/cargo-propagation/EXAMPLES.md).
 
 ## Building and Running
 
@@ -151,10 +151,8 @@ just the Kotlin compiler (`kotlinc`).
 ### Cargo Propagation
 
 ```bash
-cd cargo-propagation
-
 # Run the solution (reads from stdin)
-kotlinc src/CargoPropagation.kt -include-runtime -d Cargo.jar
+kotlinc src/cargo-propagation/CargoPropagation.kt -include-runtime -d Cargo.jar
 echo "3 3
 1 10 20
 2 20 30
@@ -165,17 +163,17 @@ echo "3 3
 1" | kotlin -classpath Cargo.jar CargoPropagationKt
 
 # Run tests
-kotlinc src/CargoPropagation.kt test/CargoPropagationTest.kt -include-runtime -d CargoTest.jar
+kotlinc src/cargo-propagation/CargoPropagation.kt \
+        test/cargo-propagation/CargoPropagationTest.kt \
+        -include-runtime -d CargoTest.jar
 kotlin -classpath CargoTest.jar CargoPropagationTestKt
 ```
 
 ### Reaching Definitions
 
 ```bash
-cd reaching-definitions
-
 # Run the solution (reads from stdin)
-kotlinc src/ReachingDefinitions.kt -include-runtime -d ReachDef.jar
+kotlinc src/reaching-definitions/ReachingDefinitions.kt -include-runtime -d ReachDef.jar
 echo "3 2
 1 1 1 10
 2 1 2 20
@@ -185,7 +183,9 @@ echo "3 2
 1" | kotlin -classpath ReachDef.jar ReachingDefinitionsKt
 
 # Run tests
-kotlinc src/ReachingDefinitions.kt test/ReachingDefinitionsTest.kt -include-runtime -d ReachDefTest.jar
+kotlinc src/reaching-definitions/ReachingDefinitions.kt \
+        test/reaching-definitions/ReachingDefinitionsTest.kt \
+        -include-runtime -d ReachDefTest.jar
 kotlin -J-Xmx512m -classpath ReachDefTest.jar ReachingDefinitionsTestKt
 ```
 

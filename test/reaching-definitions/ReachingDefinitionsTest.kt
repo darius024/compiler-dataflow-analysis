@@ -30,7 +30,10 @@ fun parseOutput(output: String): Map<Int, Set<Int>> =
 
 // -- Shared test input model --------------------------------------------------
 
-data class TestBlock(val id: Int, val defs: List<Pair<Int, Int>>)
+data class TestBlock(
+    val id: Int,
+    val defs: List<Pair<Int, Int>>,
+)
 
 data class TestCFG(
     val blocks: List<TestBlock>,
@@ -71,14 +74,21 @@ fun parseTestCFG(input: String): TestCFG {
 
 fun genOf(block: TestBlock): Set<Int> = block.defs.map { it.first }.toSet()
 
-fun killOf(block: TestBlock, varToDefs: Map<Int, Set<Int>>): Set<Int> = buildSet {
-    for ((defId, varId) in block.defs) {
-        for (other in varToDefs[varId]!!) if (other != defId) add(other)
+fun killOf(
+    block: TestBlock,
+    varToDefs: Map<Int, Set<Int>>,
+): Set<Int> =
+    buildSet {
+        for ((defId, varId) in block.defs) {
+            for (other in varToDefs[varId]!!) if (other != defId) add(other)
+        }
     }
-}
 
-fun transfer(inSet: Set<Int>, block: TestBlock, varToDefs: Map<Int, Set<Int>>): Set<Int> =
-    genOf(block) + (inSet - killOf(block, varToDefs))
+fun transfer(
+    inSet: Set<Int>,
+    block: TestBlock,
+    varToDefs: Map<Int, Set<Int>>,
+): Set<Int> = genOf(block) + (inSet - killOf(block, varToDefs))
 
 // -- Random input generation --------------------------------------------------
 
@@ -92,12 +102,13 @@ fun generateCFGInput(
     var nextDefId = 1
     val sb = StringBuilder()
 
-    val blockLines = (1..blockCount).map { b ->
-        val nDefs = rng.nextInt(maxDefsPerBlock + 1)
-        val vars = (1..numVars).shuffled(rng).take(nDefs)
-        val defParts = vars.flatMap { v -> listOf(nextDefId++, v) }
-        "$b $nDefs ${defParts.joinToString(" ")}".trim()
-    }
+    val blockLines =
+        (1..blockCount).map { b ->
+            val nDefs = rng.nextInt(maxDefsPerBlock + 1)
+            val vars = (1..numVars).shuffled(rng).take(nDefs)
+            val defParts = vars.flatMap { v -> listOf(nextDefId++, v) }
+            "$b $nDefs ${defParts.joinToString(" ")}".trim()
+        }
 
     val edgeSet = mutableSetOf<Pair<Int, Int>>()
     while (edgeSet.size < edgeTarget && edgeSet.size < blockCount * blockCount) {
@@ -115,12 +126,19 @@ fun generateCFGInput(
 
 fun bruteForceOracle(input: String): Map<Int, Set<Int>> {
     val cfg = parseTestCFG(input)
-    data class State(val blockId: Int, val reaching: Set<Int>)
+
+    data class State(
+        val blockId: Int,
+        val reaching: Set<Int>,
+    )
 
     val reachIn = cfg.blocks.associate { it.id to mutableSetOf<Int>() }.toMutableMap()
     val visited = mutableSetOf<State>()
     val queue = ArrayDeque<State>()
-    State(cfg.entryId, emptySet()).also { visited.add(it); queue.add(it) }
+    State(cfg.entryId, emptySet()).also {
+        visited.add(it)
+        queue.add(it)
+    }
 
     while (queue.isNotEmpty()) {
         val (blockId, reaching) = queue.removeFirst()
@@ -130,7 +148,10 @@ fun bruteForceOracle(input: String): Map<Int, Set<Int>> {
         val outSet = genOf(block) + (reaching - killOf(block, cfg.varToDefs))
 
         for (next in cfg.adjacency[blockId] ?: emptyList()) {
-            State(next, outSet).takeIf { it !in visited }?.also { visited.add(it); queue.add(it) }
+            State(next, outSet).takeIf { it !in visited }?.also {
+                visited.add(it)
+                queue.add(it)
+            }
         }
     }
 
@@ -152,7 +173,10 @@ fun naiveFixedPointOracle(input: String): Map<Int, Set<Int>> {
     while (bfsQueue.isNotEmpty()) {
         val node = bfsQueue.removeFirst()
         for ((from, to) in cfg.edges) {
-            if (from == node && to !in reachable) { reachable.add(to); bfsQueue.add(to) }
+            if (from == node && to !in reachable) {
+                reachable.add(to)
+                bfsQueue.add(to)
+            }
         }
     }
 
@@ -172,7 +196,10 @@ fun naiveFixedPointOracle(input: String): Map<Int, Set<Int>> {
             inTo.addAll(reachOut[from]!!)
             if (inTo.size != sizeBefore) {
                 val newOut = transfer(inTo, cfg.blockById[to]!!, cfg.varToDefs).toMutableSet()
-                if (newOut != reachOut[to]) { reachOut[to] = newOut; changed = true }
+                if (newOut != reachOut[to]) {
+                    reachOut[to] = newOut
+                    changed = true
+                }
             }
         }
     }
@@ -185,36 +212,66 @@ fun naiveFixedPointOracle(input: String): Map<Int, Set<Int>> {
 var testsPassed = 0
 var testsFailed = 0
 
-fun assertResult(name: String, input: String, expected: Map<Int, Set<Int>>) {
+fun assertResult(
+    name: String,
+    input: String,
+    expected: Map<Int, Set<Int>>,
+) {
     val actual = parseOutput(solve(input))
-    if (actual == expected) { testsPassed++; println("  PASS: $name") }
-    else { testsFailed++; println("  FAIL: $name\n    Expected: $expected\n    Actual:   $actual") }
+    if (actual == expected) {
+        testsPassed++
+        println("  PASS: $name")
+    } else {
+        testsFailed++
+        println("  FAIL: $name\n    Expected: $expected\n    Actual:   $actual")
+    }
 }
 
-fun assertMatchesOracles(name: String, input: String) {
+fun assertMatchesOracles(
+    name: String,
+    input: String,
+) {
     val sol = parseOutput(solve(input))
     val bf = bruteForceOracle(input)
     val nai = naiveFixedPointOracle(input)
     var ok = true
     for (id in (sol.keys + bf.keys + nai.keys)) {
-        val s = sol[id] ?: emptySet(); val b = bf[id] ?: emptySet(); val n = nai[id] ?: emptySet()
+        val s = sol[id] ?: emptySet()
+        val b = bf[id] ?: emptySet()
+        val n = nai[id] ?: emptySet()
         if (s != b || s != n) {
-            ok = false; testsFailed++
+            ok = false
+            testsFailed++
             println("  FAIL: $name — block $id\n    Solution: $s\n    BFS: $b\n    Naive: $n")
         }
     }
-    if (ok) { testsPassed++; println("  PASS: $name") }
+    if (ok) {
+        testsPassed++
+        println("  PASS: $name")
+    }
 }
 
-fun assertMatchesNaive(name: String, input: String) {
+fun assertMatchesNaive(
+    name: String,
+    input: String,
+) {
     val sol = parseOutput(solve(input))
     val nai = naiveFixedPointOracle(input)
     var ok = true
     for (id in (sol.keys + nai.keys)) {
-        val s = sol[id] ?: emptySet(); val n = nai[id] ?: emptySet()
-        if (s != n) { ok = false; testsFailed++; println("  FAIL: $name — block $id\n    Solution: $s\n    Naive: $n"); break }
+        val s = sol[id] ?: emptySet()
+        val n = nai[id] ?: emptySet()
+        if (s != n) {
+            ok = false
+            testsFailed++
+            println("  FAIL: $name — block $id\n    Solution: $s\n    Naive: $n")
+            break
+        }
     }
-    if (ok) { testsPassed++; println("  PASS: $name") }
+    if (ok) {
+        testsPassed++
+        println("  PASS: $name")
+    }
 }
 
 // -- Unit tests (hand-verified) -----------------------------------------------
@@ -223,58 +280,99 @@ fun unitTests() {
     println("\n── Unit Tests ──")
 
     // d1(x) -> d2(y) -> d3(x). d3 kills d1.
-    assertResult("Linear chain, redefinition", "3 2\n1 1 1 10\n2 1 2 20\n3 1 3 10\n1 2\n2 3\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1, 2)))
+    assertResult(
+        "Linear chain, redefinition",
+        "3 2\n1 1 1 10\n2 1 2 20\n3 1 3 10\n1 2\n2 3\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1, 2)),
+    )
 
     // Block 1 defines x, block 2 redefines x, block 3 defines y. Block 4 merges both.
-    assertResult("Diamond with redefinition", "4 4\n1 1 1 10\n2 1 2 10\n3 1 3 20\n4 0\n1 2\n1 3\n2 4\n3 4\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(1, 2, 3)))
+    assertResult(
+        "Diamond with redefinition",
+        "4 4\n1 1 1 10\n2 1 2 10\n3 1 3 20\n4 0\n1 2\n1 3\n2 4\n3 4\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(1, 2, 3)),
+    )
 
     // Two blocks both define x; cycling kills via back edge
-    assertResult("Simple loop, variable cycling", "2 2\n1 1 1 10\n2 1 2 10\n1 2\n2 1\n1",
-        mapOf(1 to setOf(2), 2 to setOf(1)))
+    assertResult(
+        "Simple loop, variable cycling",
+        "2 2\n1 1 1 10\n2 1 2 10\n1 2\n2 1\n1",
+        mapOf(1 to setOf(2), 2 to setOf(1)),
+    )
 
-    assertResult("Pass-through block", "3 2\n1 1 1 10\n2 0\n3 1 2 20\n1 2\n2 3\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1)))
+    assertResult(
+        "Pass-through block",
+        "3 2\n1 1 1 10\n2 0\n3 1 2 20\n1 2\n2 3\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1)),
+    )
 
     // Block 1: d1(x),d2(y). Block 2: d3(x). Block 3: d4(y).
-    assertResult("Multiple variables per block", "3 2\n1 2 1 10 2 20\n2 1 3 10\n3 1 4 20\n1 2\n2 3\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1, 2), 3 to setOf(2, 3)))
+    assertResult(
+        "Multiple variables per block",
+        "3 2\n1 2 1 10 2 20\n2 1 3 10\n3 1 4 20\n1 2\n2 3\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1, 2), 3 to setOf(2, 3)),
+    )
 
-    assertResult("Unreachable block", "3 1\n1 1 1 10\n2 1 2 20\n3 1 3 10\n1 2\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to emptySet()))
+    assertResult(
+        "Unreachable block",
+        "3 1\n1 1 1 10\n2 1 2 20\n3 1 3 10\n1 2\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to emptySet()),
+    )
 
     assertResult("Self-loop on entry", "1 1\n1 1 1 10\n1 1\n1", mapOf(1 to setOf(1)))
 
     // All branches define same variable. Block 4 sees d2,d3 but not d1 (killed on both paths).
-    assertResult("If-then-else, same variable", "4 4\n1 1 1 10\n2 1 2 10\n3 1 3 10\n4 0\n1 2\n1 3\n2 4\n3 4\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(2, 3)))
+    assertResult(
+        "If-then-else, same variable",
+        "4 4\n1 1 1 10\n2 1 2 10\n3 1 3 10\n4 0\n1 2\n1 3\n2 4\n3 4\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(2, 3)),
+    )
 
-    assertResult("Sink block", "2 1\n1 1 1 10\n2 1 2 20\n1 2\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1)))
+    assertResult(
+        "Sink block",
+        "2 1\n1 1 1 10\n2 1 2 20\n1 2\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1)),
+    )
 
-    assertResult("Chain, no kills", "4 3\n1 1 1 10\n2 1 2 20\n3 1 3 30\n4 1 4 40\n1 2\n2 3\n3 4\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1, 2), 4 to setOf(1, 2, 3)))
+    assertResult(
+        "Chain, no kills",
+        "4 3\n1 1 1 10\n2 1 2 20\n3 1 3 30\n4 1 4 40\n1 2\n2 3\n3 4\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1, 2), 4 to setOf(1, 2, 3)),
+    )
 
     // 3-block loop, all different vars — everything accumulates everywhere
-    assertResult("Loop, different variables", "3 3\n1 1 1 10\n2 1 2 20\n3 1 3 30\n1 2\n2 3\n3 1\n1",
-        mapOf(1 to setOf(1, 2, 3), 2 to setOf(1, 2, 3), 3 to setOf(1, 2, 3)))
+    assertResult(
+        "Loop, different variables",
+        "3 3\n1 1 1 10\n2 1 2 20\n3 1 3 30\n1 2\n2 3\n3 1\n1",
+        mapOf(1 to setOf(1, 2, 3), 2 to setOf(1, 2, 3), 3 to setOf(1, 2, 3)),
+    )
 
     // 3-block loop, all same var — each block only sees predecessor's def
-    assertResult("Loop, same variable everywhere", "3 3\n1 1 1 10\n2 1 2 10\n3 1 3 10\n1 2\n2 3\n3 1\n1",
-        mapOf(1 to setOf(3), 2 to setOf(1), 3 to setOf(2)))
+    assertResult(
+        "Loop, same variable everywhere",
+        "3 3\n1 1 1 10\n2 1 2 10\n3 1 3 10\n1 2\n2 3\n3 1\n1",
+        mapOf(1 to setOf(3), 2 to setOf(1), 3 to setOf(2)),
+    )
 
     // d3(var 10) reaches block 1, but block 1 redefines var 10, killing d3 before block 2
-    assertResult("Entry is not first listed block", "3 2\n1 1 1 10\n2 1 2 20\n3 1 3 10\n3 1\n1 2\n3",
-        mapOf(1 to setOf(3), 2 to setOf(1), 3 to emptySet()))
+    assertResult(
+        "Entry is not first listed block",
+        "3 2\n1 1 1 10\n2 1 2 20\n3 1 3 10\n3 1\n1 2\n3",
+        mapOf(1 to setOf(3), 2 to setOf(1), 3 to emptySet()),
+    )
 
-    assertResult("Pass-through in loop", "3 3\n1 1 1 10\n2 0\n3 1 2 10\n1 2\n2 3\n3 2\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1, 2), 3 to setOf(1, 2)))
+    assertResult(
+        "Pass-through in loop",
+        "3 3\n1 1 1 10\n2 0\n3 1 2 10\n1 2\n2 3\n3 2\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1, 2), 3 to setOf(1, 2)),
+    )
 
     // Diamond with asymmetric kills: left kills d1, right doesn't
-    assertResult("Diamond, asymmetric kills",
+    assertResult(
+        "Diamond, asymmetric kills",
         "4 4\n1 2 1 10 2 20\n2 1 3 10\n3 1 4 30\n4 0\n1 2\n1 3\n2 4\n3 4\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1, 2), 3 to setOf(1, 2), 4 to setOf(1, 2, 3, 4)))
+        mapOf(1 to emptySet(), 2 to setOf(1, 2), 3 to setOf(1, 2), 4 to setOf(1, 2, 3, 4)),
+    )
 }
 
 // -- Oracle cross-validation --------------------------------------------------
@@ -332,11 +430,18 @@ fun performanceTests() {
     solve(input1)
     var ms = (System.nanoTime() - start) / 1_000_000
     println("  Large sparse (B=2000 E=6000 V=80) — ${ms}ms")
-    if (ms < 10_000) { testsPassed++; println("  PASS") } else { testsFailed++; println("  FAIL") }
+    if (ms < 10_000) {
+        testsPassed++
+        println("  PASS")
+    } else {
+        testsFailed++
+        println("  FAIL")
+    }
 
     // Dense cycle — worst-case propagation
     val rng2 = java.util.Random(555)
-    val blockCount = 1500; val numVars = 150
+    val blockCount = 1500
+    val numVars = 150
     var nextDefId = 1
     val sb = StringBuilder()
     sb.appendLine("$blockCount $blockCount")
@@ -352,7 +457,13 @@ fun performanceTests() {
     solve(sb.toString())
     ms = (System.nanoTime() - start) / 1_000_000
     println("  Dense cycle (B=1500 V=150) — ${ms}ms")
-    if (ms < 10_000) { testsPassed++; println("  PASS") } else { testsFailed++; println("  FAIL") }
+    if (ms < 10_000) {
+        testsPassed++
+        println("  PASS")
+    } else {
+        testsFailed++
+        println("  FAIL")
+    }
 }
 
 // -- Entry point --------------------------------------------------------------
@@ -369,8 +480,11 @@ fun main() {
     performanceTests()
 
     println("\n═══════════════════════════════════════════════════")
-    if (testsFailed == 0) println(" ALL $testsPassed TESTS PASSED")
-    else println(" $testsPassed passed, $testsFailed FAILED")
+    if (testsFailed == 0) {
+        println(" ALL $testsPassed TESTS PASSED")
+    } else {
+        println(" $testsPassed passed, $testsFailed FAILED")
+    }
     println("═══════════════════════════════════════════════════")
 
     if (testsFailed > 0) kotlin.system.exitProcess(1)

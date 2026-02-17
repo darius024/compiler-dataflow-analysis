@@ -30,7 +30,11 @@ fun parseOutput(output: String): Map<Int, Set<Int>> =
 
 // -- Shared test input model --------------------------------------------------
 
-data class TestStation(val id: Int, val unload: Int, val load: Int)
+data class TestStation(
+    val id: Int,
+    val unload: Int,
+    val load: Int,
+)
 
 data class TestNetwork(
     val stations: Map<Int, TestStation>,
@@ -72,9 +76,10 @@ fun generateCargoInput(
     val cargoPool = (1..cargoTypes).toList()
     val sb = StringBuilder()
 
-    val stationLines = (1..stationCount).map { s ->
-        "$s ${cargoPool[rng.nextInt(cargoTypes)]} ${cargoPool[rng.nextInt(cargoTypes)]}"
-    }
+    val stationLines =
+        (1..stationCount).map { s ->
+            "$s ${cargoPool[rng.nextInt(cargoTypes)]} ${cargoPool[rng.nextInt(cargoTypes)]}"
+        }
 
     val edgeSet = mutableSetOf<Pair<Int, Int>>()
     while (edgeSet.size < edgeTarget && edgeSet.size < stationCount * stationCount) {
@@ -92,12 +97,22 @@ fun generateCargoInput(
 
 fun bruteForceOracle(input: String): Map<Int, Set<Int>> {
     val net = parseTestInput(input)
-    data class State(val sid: Int, val cargo: Set<Int>)
 
-    val arrivalCargo = net.stations.keys.associateWith { mutableSetOf<Int>() }.toMutableMap()
+    data class State(
+        val sid: Int,
+        val cargo: Set<Int>,
+    )
+
+    val arrivalCargo =
+        net.stations.keys
+            .associateWith { mutableSetOf<Int>() }
+            .toMutableMap()
     val visited = mutableSetOf<State>()
     val queue = ArrayDeque<State>()
-    State(net.startId, emptySet()).also { visited.add(it); queue.add(it) }
+    State(net.startId, emptySet()).also {
+        visited.add(it)
+        queue.add(it)
+    }
 
     while (queue.isNotEmpty()) {
         val (sid, cargo) = queue.removeFirst()
@@ -107,7 +122,10 @@ fun bruteForceOracle(input: String): Map<Int, Set<Int>> {
         val departed = (cargo - st.unload) + st.load
 
         for (next in net.adjacency[sid] ?: emptyList()) {
-            State(next, departed).takeIf { it !in visited }?.also { visited.add(it); queue.add(it) }
+            State(next, departed).takeIf { it !in visited }?.also {
+                visited.add(it)
+                queue.add(it)
+            }
         }
     }
 
@@ -119,8 +137,14 @@ fun bruteForceOracle(input: String): Map<Int, Set<Int>> {
 fun naiveFixedPointOracle(input: String): Map<Int, Set<Int>> {
     val net = parseTestInput(input)
 
-    val arrive = net.stations.keys.associateWith { mutableSetOf<Int>() }.toMutableMap()
-    val depart = net.stations.keys.associateWith { mutableSetOf<Int>() }.toMutableMap()
+    val arrive =
+        net.stations.keys
+            .associateWith { mutableSetOf<Int>() }
+            .toMutableMap()
+    val depart =
+        net.stations.keys
+            .associateWith { mutableSetOf<Int>() }
+            .toMutableMap()
 
     depart[net.startId]!!.add(net.stations[net.startId]!!.load)
 
@@ -151,36 +175,66 @@ fun naiveFixedPointOracle(input: String): Map<Int, Set<Int>> {
 var testsPassed = 0
 var testsFailed = 0
 
-fun assertResult(name: String, input: String, expected: Map<Int, Set<Int>>) {
+fun assertResult(
+    name: String,
+    input: String,
+    expected: Map<Int, Set<Int>>,
+) {
     val actual = parseOutput(solve(input))
-    if (actual == expected) { testsPassed++; println("  PASS: $name") }
-    else { testsFailed++; println("  FAIL: $name\n    Expected: $expected\n    Actual:   $actual") }
+    if (actual == expected) {
+        testsPassed++
+        println("  PASS: $name")
+    } else {
+        testsFailed++
+        println("  FAIL: $name\n    Expected: $expected\n    Actual:   $actual")
+    }
 }
 
-fun assertMatchesOracles(name: String, input: String) {
+fun assertMatchesOracles(
+    name: String,
+    input: String,
+) {
     val sol = parseOutput(solve(input))
     val bf = bruteForceOracle(input)
     val nai = naiveFixedPointOracle(input)
     var ok = true
     for (id in (sol.keys + bf.keys + nai.keys)) {
-        val s = sol[id] ?: emptySet(); val b = bf[id] ?: emptySet(); val n = nai[id] ?: emptySet()
+        val s = sol[id] ?: emptySet()
+        val b = bf[id] ?: emptySet()
+        val n = nai[id] ?: emptySet()
         if (s != b || s != n) {
-            ok = false; testsFailed++
+            ok = false
+            testsFailed++
             println("  FAIL: $name — station $id\n    Solution: $s\n    BFS: $b\n    Naive: $n")
         }
     }
-    if (ok) { testsPassed++; println("  PASS: $name") }
+    if (ok) {
+        testsPassed++
+        println("  PASS: $name")
+    }
 }
 
-fun assertMatchesNaive(name: String, input: String) {
+fun assertMatchesNaive(
+    name: String,
+    input: String,
+) {
     val sol = parseOutput(solve(input))
     val nai = naiveFixedPointOracle(input)
     var ok = true
     for (id in (sol.keys + nai.keys)) {
-        val s = sol[id] ?: emptySet(); val n = nai[id] ?: emptySet()
-        if (s != n) { ok = false; testsFailed++; println("  FAIL: $name — station $id\n    Solution: $s\n    Naive: $n"); break }
+        val s = sol[id] ?: emptySet()
+        val n = nai[id] ?: emptySet()
+        if (s != n) {
+            ok = false
+            testsFailed++
+            println("  FAIL: $name — station $id\n    Solution: $s\n    Naive: $n")
+            break
+        }
     }
-    if (ok) { testsPassed++; println("  PASS: $name") }
+    if (ok) {
+        testsPassed++
+        println("  PASS: $name")
+    }
 }
 
 // -- Unit tests (hand-verified) -----------------------------------------------
@@ -192,65 +246,123 @@ fun unitTests() {
     assertResult("Self-loop", "1 1\n5 10 20\n5 5\n5", mapOf(5 to setOf(20)))
     assertResult("Self-loop, unload == load", "1 1\n1 7 7\n1 1\n1", mapOf(1 to setOf(7)))
 
-    assertResult("Two stations, linear", "2 1\n1 10 20\n2 20 30\n1 2\n1",
-        mapOf(1 to emptySet(), 2 to setOf(20)))
+    assertResult(
+        "Two stations, linear",
+        "2 1\n1 10 20\n2 20 30\n1 2\n1",
+        mapOf(1 to emptySet(), 2 to setOf(20)),
+    )
 
     // Cycle: cargo circulates, 10 gets killed at station 2 each time
-    assertResult("Two stations, cycle", "2 2\n1 5 10\n2 10 20\n1 2\n2 1\n1",
-        mapOf(1 to setOf(20), 2 to setOf(10, 20)))
+    assertResult(
+        "Two stations, cycle",
+        "2 2\n1 5 10\n2 10 20\n1 2\n2 1\n1",
+        mapOf(1 to setOf(20), 2 to setOf(10, 20)),
+    )
 
     // Perfect swap cycle: each station kills what it receives
-    assertResult("Three-station cycle (clean swap)", "3 3\n1 10 20\n2 20 30\n3 30 10\n1 2\n2 3\n3 1\n1",
-        mapOf(1 to setOf(10), 2 to setOf(20), 3 to setOf(30)))
+    assertResult(
+        "Three-station cycle (clean swap)",
+        "3 3\n1 10 20\n2 20 30\n3 30 10\n1 2\n2 3\n3 1\n1",
+        mapOf(1 to setOf(10), 2 to setOf(20), 3 to setOf(30)),
+    )
 
     // Diamond: two paths merge at station 4
-    assertResult("Diamond graph", "4 4\n1 99 1\n2 99 2\n3 99 3\n4 99 4\n1 2\n1 3\n2 4\n3 4\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(1, 2, 3)))
+    assertResult(
+        "Diamond graph",
+        "4 4\n1 99 1\n2 99 2\n3 99 3\n4 99 4\n1 2\n1 3\n2 4\n3 4\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(1, 2, 3)),
+    )
 
-    assertResult("Unreachable station", "3 1\n1 10 20\n2 10 30\n3 10 40\n1 2\n1",
-        mapOf(1 to emptySet(), 2 to setOf(20), 3 to emptySet()))
+    assertResult(
+        "Unreachable station",
+        "3 1\n1 10 20\n2 10 30\n3 10 40\n1 2\n1",
+        mapOf(1 to emptySet(), 2 to setOf(20), 3 to emptySet()),
+    )
 
-    assertResult("Disconnected island", "4 2\n1 10 20\n2 10 30\n3 40 50\n4 50 60\n1 2\n3 4\n1",
-        mapOf(1 to emptySet(), 2 to setOf(20), 3 to emptySet(), 4 to emptySet()))
+    assertResult(
+        "Disconnected island",
+        "4 2\n1 10 20\n2 10 30\n3 40 50\n4 50 60\n1 2\n3 4\n1",
+        mapOf(1 to emptySet(), 2 to setOf(20), 3 to emptySet(), 4 to emptySet()),
+    )
 
-    assertResult("Self-loops, accumulation", "2 3\n1 99 1\n2 99 2\n1 1\n1 2\n2 2\n1",
-        mapOf(1 to setOf(1), 2 to setOf(1, 2)))
+    assertResult(
+        "Self-loops, accumulation",
+        "2 3\n1 99 1\n2 99 2\n1 1\n1 2\n2 2\n1",
+        mapOf(1 to setOf(1), 2 to setOf(1, 2)),
+    )
 
-    assertResult("Cargo killed along chain", "3 2\n1 99 100\n2 100 200\n3 200 300\n1 2\n2 3\n1",
-        mapOf(1 to emptySet(), 2 to setOf(100), 3 to setOf(200)))
+    assertResult(
+        "Cargo killed along chain",
+        "3 2\n1 99 100\n2 100 200\n3 200 300\n1 2\n2 3\n1",
+        mapOf(1 to emptySet(), 2 to setOf(100), 3 to setOf(200)),
+    )
 
-    assertResult("Cargo survives unload", "3 2\n1 99 100\n2 50 200\n3 50 300\n1 2\n2 3\n1",
-        mapOf(1 to emptySet(), 2 to setOf(100), 3 to setOf(100, 200)))
+    assertResult(
+        "Cargo survives unload",
+        "3 2\n1 99 100\n2 50 200\n3 50 300\n1 2\n2 3\n1",
+        mapOf(1 to emptySet(), 2 to setOf(100), 3 to setOf(100, 200)),
+    )
 
-    assertResult("Long chain, accumulating",
+    assertResult(
+        "Long chain, accumulating",
         "5 4\n1 999 10\n2 999 20\n3 999 30\n4 999 40\n5 999 50\n1 2\n2 3\n3 4\n4 5\n1",
-        mapOf(1 to emptySet(), 2 to setOf(10), 3 to setOf(10, 20),
-            4 to setOf(10, 20, 30), 5 to setOf(10, 20, 30, 40)))
+        mapOf(
+            1 to emptySet(),
+            2 to setOf(10),
+            3 to setOf(10, 20),
+            4 to setOf(10, 20, 30),
+            5 to setOf(10, 20, 30, 40),
+        ),
+    )
 
-    assertResult("Cycle, full accumulation", "3 3\n1 999 10\n2 999 20\n3 999 30\n1 2\n2 3\n3 1\n1",
-        mapOf(1 to setOf(10, 20, 30), 2 to setOf(10, 20, 30), 3 to setOf(10, 20, 30)))
+    assertResult(
+        "Cycle, full accumulation",
+        "3 3\n1 999 10\n2 999 20\n3 999 30\n1 2\n2 3\n3 1\n1",
+        mapOf(1 to setOf(10, 20, 30), 2 to setOf(10, 20, 30), 3 to setOf(10, 20, 30)),
+    )
 
-    assertResult("Duplicate edges", "2 3\n1 99 10\n2 99 20\n1 2\n1 2\n1 2\n1",
-        mapOf(1 to emptySet(), 2 to setOf(10)))
+    assertResult(
+        "Duplicate edges",
+        "2 3\n1 99 10\n2 99 20\n1 2\n1 2\n1 2\n1",
+        mapOf(1 to emptySet(), 2 to setOf(10)),
+    )
 
-    assertResult("Large non-contiguous IDs", "3 2\n1000 999 500\n2000 999 600\n3000 999 700\n1000 2000\n2000 3000\n1000",
-        mapOf(1000 to emptySet(), 2000 to setOf(500), 3000 to setOf(500, 600)))
+    assertResult(
+        "Large non-contiguous IDs",
+        "3 2\n1000 999 500\n2000 999 600\n3000 999 700\n1000 2000\n2000 3000\n1000",
+        mapOf(1000 to emptySet(), 2000 to setOf(500), 3000 to setOf(500, 600)),
+    )
 
     // Back edge floods the cycle with cargo from all four stations
-    assertResult("Chain with back edge", "4 4\n1 99 10\n2 99 20\n3 99 30\n4 99 40\n1 2\n2 3\n3 4\n4 2\n1",
-        mapOf(1 to emptySet(), 2 to setOf(10, 20, 30, 40), 3 to setOf(10, 20, 30, 40), 4 to setOf(10, 20, 30, 40)))
+    assertResult(
+        "Chain with back edge",
+        "4 4\n1 99 10\n2 99 20\n3 99 30\n4 99 40\n1 2\n2 3\n3 4\n4 2\n1",
+        mapOf(1 to emptySet(), 2 to setOf(10, 20, 30, 40), 3 to setOf(10, 20, 30, 40), 4 to setOf(10, 20, 30, 40)),
+    )
 
-    assertResult("Start not first listed", "3 2\n1 99 10\n2 99 20\n3 99 30\n3 1\n1 2\n3",
-        mapOf(1 to setOf(30), 2 to setOf(10, 30), 3 to emptySet()))
+    assertResult(
+        "Start not first listed",
+        "3 2\n1 99 10\n2 99 20\n3 99 30\n3 1\n1 2\n3",
+        mapOf(1 to setOf(30), 2 to setOf(10, 30), 3 to emptySet()),
+    )
 
-    assertResult("Mutual kill cycle", "2 2\n1 99 42\n2 42 99\n1 2\n2 1\n1",
-        mapOf(1 to setOf(99), 2 to setOf(42)))
+    assertResult(
+        "Mutual kill cycle",
+        "2 2\n1 99 42\n2 42 99\n1 2\n2 1\n1",
+        mapOf(1 to setOf(99), 2 to setOf(42)),
+    )
 
-    assertResult("Fan-out fan-in", "5 6\n1 99 1\n2 99 2\n3 99 3\n4 99 4\n5 99 5\n1 2\n1 3\n1 4\n2 5\n3 5\n4 5\n1",
-        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(1), 5 to setOf(1, 2, 3, 4)))
+    assertResult(
+        "Fan-out fan-in",
+        "5 6\n1 99 1\n2 99 2\n3 99 3\n4 99 4\n5 99 5\n1 2\n1 3\n1 4\n2 5\n3 5\n4 5\n1",
+        mapOf(1 to emptySet(), 2 to setOf(1), 3 to setOf(1), 4 to setOf(1), 5 to setOf(1, 2, 3, 4)),
+    )
 
-    assertResult("Same type everywhere", "3 2\n1 42 42\n2 42 42\n3 42 42\n1 2\n2 3\n1",
-        mapOf(1 to emptySet(), 2 to setOf(42), 3 to setOf(42)))
+    assertResult(
+        "Same type everywhere",
+        "3 2\n1 42 42\n2 42 42\n3 42 42\n1 2\n2 3\n1",
+        mapOf(1 to emptySet(), 2 to setOf(42), 3 to setOf(42)),
+    )
 }
 
 // -- Oracle cross-validation --------------------------------------------------
@@ -296,25 +408,37 @@ fun stressTestMedium() {
 
 // -- Performance benchmarks ---------------------------------------------------
 
-fun timedSolve(label: String, input: String, budget: Long = 10_000) {
+fun timedSolve(
+    label: String,
+    input: String,
+    budget: Long = 10_000,
+) {
     val start = System.nanoTime()
     solve(input)
     val ms = (System.nanoTime() - start) / 1_000_000
     println("  $label — ${ms}ms")
-    if (ms < budget) { testsPassed++; println("  PASS") }
-    else { testsFailed++; println("  FAIL (> ${budget}ms)") }
+    if (ms < budget) {
+        testsPassed++
+        println("  PASS")
+    } else {
+        testsFailed++
+        println("  FAIL (> ${budget}ms)")
+    }
 }
 
 fun performanceTests() {
     println("\n── Performance ──")
 
     val rng1 = java.util.Random(999)
-    timedSolve("Large sparse (S=5000 E=15000 C=200)",
-        generateCargoInput(rng1, 5000, 200, 15000))
+    timedSolve(
+        "Large sparse (S=5000 E=15000 C=200)",
+        generateCargoInput(rng1, 5000, 200, 15000),
+    )
 
     // Dense graph: ~15% connectivity
     val rng2 = java.util.Random(777)
-    val s2 = 200; val c2 = 500
+    val s2 = 200
+    val c2 = 500
     val pool2 = (1..c2).toList()
     val sb2 = StringBuilder()
     val lines2 = (1..s2).map { "$it ${pool2[rng2.nextInt(c2)]} ${pool2[rng2.nextInt(c2)]}" }
@@ -328,7 +452,9 @@ fun performanceTests() {
 
     // Worst-case cycle: all cargo propagates everywhere
     val rng3 = java.util.Random(555)
-    val s3 = 2000; val c3 = 300; val pool3 = (1..c3).toList()
+    val s3 = 2000
+    val c3 = 300
+    val pool3 = (1..c3).toList()
     val sb3 = StringBuilder()
     sb3.appendLine("$s3 $s3")
     for (s in 1..s3) sb3.appendLine("$s 999999 ${pool3[rng3.nextInt(c3)]}")
@@ -351,8 +477,11 @@ fun main() {
     performanceTests()
 
     println("\n═══════════════════════════════════════════════════")
-    if (testsFailed == 0) println(" ALL $testsPassed TESTS PASSED")
-    else println(" $testsPassed passed, $testsFailed FAILED")
+    if (testsFailed == 0) {
+        println(" ALL $testsPassed TESTS PASSED")
+    } else {
+        println(" $testsPassed passed, $testsFailed FAILED")
+    }
     println("═══════════════════════════════════════════════════")
 
     if (testsFailed > 0) kotlin.system.exitProcess(1)
