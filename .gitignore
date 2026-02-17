@@ -1,0 +1,9 @@
+*.jar
+*.class
+*.kotlin_module
+out/
+build/
+.idea/
+.gradle/
+*.iml
+.DS_Store
